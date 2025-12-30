@@ -62,9 +62,16 @@ static const oid_t m_tempsensor_oid     = { { 1, 3, 6, 1, 4, 1, 2021, 13, 16, 2,
  * 		[NET-SNMP-EXTEND-MIB::nsExtendOutLine]
  */ 
 static const oid_t m_rpigpiomonitor_oid = { { 1,3,6,1,4,1,8072,1,3,2,4,1,2,14,114,112,105,103,112,105,111,109,111,110,105,116,111/*,114 */ }, 27, 29 };
-	
-	
-	
+
+/* Victron Multi/Inverter OIDs - PEN 41312 */
+static const oid_t m_victron_acin_oid   = { { 1, 3, 6, 1, 4, 1, 41312, 1, 1 }, 9, 12 };
+static const oid_t m_victron_acout_oid  = { { 1, 3, 6, 1, 4, 1, 41312, 1, 2 }, 9, 12 };
+static const oid_t m_victron_alarm_oid  = { { 1, 3, 6, 1, 4, 1, 41312, 1, 3 }, 9, 12 };
+static const oid_t m_victron_dc_oid     = { { 1, 3, 6, 1, 4, 1, 41312, 1, 4 }, 9, 12 };
+static const oid_t m_victron_energy_oid = { { 1, 3, 6, 1, 4, 1, 41312, 1, 5 }, 9, 12 };
+static const oid_t m_victron_pv_oid     = { { 1, 3, 6, 1, 4, 1, 41312, 1, 6 }, 9, 12 };
+static const oid_t m_victron_sys_oid    = { { 1, 3, 6, 1, 4, 1, 41312, 1, 7 }, 9, 12 };
+
 #ifdef CONFIG_ENABLE_DEMO
 static const oid_t m_demo_oid           = { { 1, 3, 6, 1, 4, 1, 99999           },  7, 10 };
 #endif
@@ -1100,6 +1107,87 @@ int mib_build(void)
 		return -1;
 	}
 
+	/*
+	 * Victron Multi/Inverter
+	 */
+	/* AC Input */
+	if (!mib_alloc_entry(&m_victron_acin_oid, 1, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_acin_oid, 2, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_acin_oid, 3, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_acin_oid, 4, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_acin_oid, 5, 0, BER_TYPE_INTEGER))
+		return -1;
+
+	/* AC Output */
+	if (!mib_alloc_entry(&m_victron_acout_oid, 1, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_acout_oid, 2, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_acout_oid, 3, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_acout_oid, 4, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_acout_oid, 5, 0, BER_TYPE_INTEGER))
+		return -1;
+
+	/* Alarms */
+	if (!mib_alloc_entry(&m_victron_alarm_oid, 1, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_alarm_oid, 2, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_alarm_oid, 3, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_alarm_oid, 4, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_alarm_oid, 5, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_alarm_oid, 6, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_alarm_oid, 7, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_alarm_oid, 8, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_alarm_oid, 9, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_alarm_oid, 10, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_alarm_oid, 11, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_alarm_oid, 12, 0, BER_TYPE_INTEGER))
+		return -1;
+
+	/* DC / Battery */
+	if (!mib_alloc_entry(&m_victron_dc_oid, 1, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_dc_oid, 2, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_dc_oid, 3, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_dc_oid, 4, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_dc_oid, 5, 0, BER_TYPE_INTEGER))
+		return -1;
+
+	/* Energy counters */
+	if (!mib_alloc_entry(&m_victron_energy_oid, 1, 0, BER_TYPE_COUNTER) ||
+	    !mib_alloc_entry(&m_victron_energy_oid, 2, 0, BER_TYPE_COUNTER) ||
+	    !mib_alloc_entry(&m_victron_energy_oid, 3, 0, BER_TYPE_COUNTER) ||
+	    !mib_alloc_entry(&m_victron_energy_oid, 4, 0, BER_TYPE_COUNTER) ||
+	    !mib_alloc_entry(&m_victron_energy_oid, 5, 0, BER_TYPE_COUNTER))
+		return -1;
+
+	/* PV Trackers - table with columns, rows 1-4 */
+	for (i = 1; i <= MAX_NR_PV_TRACKERS; i++) {
+		if (!mib_alloc_entry(&m_victron_pv_oid, 1, i, BER_TYPE_INTEGER))
+			return -1;
+	}
+	for (i = 1; i <= MAX_NR_PV_TRACKERS; i++) {
+		if (!mib_alloc_entry(&m_victron_pv_oid, 2, i, BER_TYPE_INTEGER))
+			return -1;
+	}
+	for (i = 1; i <= MAX_NR_PV_TRACKERS; i++) {
+		if (!mib_alloc_entry(&m_victron_pv_oid, 3, i, BER_TYPE_OCTET_STRING))
+			return -1;
+	}
+	for (i = 1; i <= MAX_NR_PV_TRACKERS; i++) {
+		if (!mib_alloc_entry(&m_victron_pv_oid, 4, i, BER_TYPE_INTEGER))
+			return -1;
+	}
+	for (i = 1; i <= MAX_NR_PV_TRACKERS; i++) {
+		if (!mib_alloc_entry(&m_victron_pv_oid, 5, i, BER_TYPE_INTEGER))
+			return -1;
+	}
+
+	/* System */
+	if (!mib_alloc_entry(&m_victron_sys_oid, 1, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_sys_oid, 2, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_sys_oid, 3, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_sys_oid, 4, 0, BER_TYPE_INTEGER) ||
+	    !mib_alloc_entry(&m_victron_sys_oid, 5, 0, BER_TYPE_COUNTER) ||
+	    !mib_alloc_entry(&m_victron_sys_oid, 6, 0, BER_TYPE_COUNTER))
+		return -1;
+
 	/* The demo MIB: two random integers
 	 * Caution: on changes, adapt the corresponding mib_update() section too!
 	 */
@@ -1125,6 +1213,7 @@ int mib_update(int full)
 		cpuinfo_t cpuinfo;
 		tempsensorinfo_t tempsensorinfo;
 		cerboinfo_t cerboinfo;
+		victroninfo_t victroninfo;
 #ifdef CONFIG_ENABLE_DEMO
 		demoinfo_t demoinfo;
 #endif
@@ -1515,6 +1604,92 @@ int mib_update(int full)
 		) {
 			return -1;
 		}
+	}
+
+	/*
+	 * Victron Multi/Inverter
+	 * Caution: on changes, adapt the corresponding mib_build() section too!
+	 */
+	if (full) {
+		get_victroninfo(&u.victroninfo);
+
+		/* AC Input */
+		if (update_int(&m_victron_acin_oid, 1, 0, &pos, u.victroninfo.ac_in.active_input) == -1 ||
+		    update_int(&m_victron_acin_oid, 2, 0, &pos, u.victroninfo.ac_in.l1_frequency) == -1 ||
+		    update_int(&m_victron_acin_oid, 3, 0, &pos, u.victroninfo.ac_in.l1_current) == -1 ||
+		    update_int(&m_victron_acin_oid, 4, 0, &pos, u.victroninfo.ac_in.l1_voltage) == -1 ||
+		    update_int(&m_victron_acin_oid, 5, 0, &pos, u.victroninfo.ac_in.l1_power) == -1)
+			return -1;
+
+		/* AC Output */
+		if (update_int(&m_victron_acout_oid, 1, 0, &pos, u.victroninfo.ac_out.l1_frequency) == -1 ||
+		    update_int(&m_victron_acout_oid, 2, 0, &pos, u.victroninfo.ac_out.l1_current) == -1 ||
+		    update_int(&m_victron_acout_oid, 3, 0, &pos, u.victroninfo.ac_out.l1_voltage) == -1 ||
+		    update_int(&m_victron_acout_oid, 4, 0, &pos, u.victroninfo.ac_out.l1_power) == -1 ||
+		    update_int(&m_victron_acout_oid, 5, 0, &pos, u.victroninfo.ac_out.l1_nominal_power) == -1)
+			return -1;
+
+		/* Alarms */
+		if (update_int(&m_victron_alarm_oid, 1, 0, &pos, u.victroninfo.alarms.energy_meter_missing) == -1 ||
+		    update_int(&m_victron_alarm_oid, 2, 0, &pos, u.victroninfo.alarms.grid_lost) == -1 ||
+		    update_int(&m_victron_alarm_oid, 3, 0, &pos, u.victroninfo.alarms.high_temperature) == -1 ||
+		    update_int(&m_victron_alarm_oid, 4, 0, &pos, u.victroninfo.alarms.high_voltage) == -1 ||
+		    update_int(&m_victron_alarm_oid, 5, 0, &pos, u.victroninfo.alarms.high_voltage_ac_out) == -1 ||
+		    update_int(&m_victron_alarm_oid, 6, 0, &pos, u.victroninfo.alarms.low_soc) == -1 ||
+		    update_int(&m_victron_alarm_oid, 7, 0, &pos, u.victroninfo.alarms.low_voltage) == -1 ||
+		    update_int(&m_victron_alarm_oid, 8, 0, &pos, u.victroninfo.alarms.low_voltage_ac_out) == -1 ||
+		    update_int(&m_victron_alarm_oid, 9, 0, &pos, u.victroninfo.alarms.overload) == -1 ||
+		    update_int(&m_victron_alarm_oid, 10, 0, &pos, u.victroninfo.alarms.phase_rotation) == -1 ||
+		    update_int(&m_victron_alarm_oid, 11, 0, &pos, u.victroninfo.alarms.ripple) == -1 ||
+		    update_int(&m_victron_alarm_oid, 12, 0, &pos, u.victroninfo.alarms.short_circuit) == -1)
+			return -1;
+
+		/* DC / Battery */
+		if (update_int(&m_victron_dc_oid, 1, 0, &pos, u.victroninfo.dc.current) == -1 ||
+		    update_int(&m_victron_dc_oid, 2, 0, &pos, u.victroninfo.dc.power) == -1 ||
+		    update_int(&m_victron_dc_oid, 3, 0, &pos, u.victroninfo.dc.ripple_voltage) == -1 ||
+		    update_int(&m_victron_dc_oid, 4, 0, &pos, u.victroninfo.dc.temperature) == -1 ||
+		    update_int(&m_victron_dc_oid, 5, 0, &pos, u.victroninfo.dc.voltage) == -1)
+			return -1;
+
+		/* Energy counters */
+		if (update_cnt(&m_victron_energy_oid, 1, 0, &pos, u.victroninfo.energy.out_to_inverter) == -1 ||
+		    update_cnt(&m_victron_energy_oid, 2, 0, &pos, u.victroninfo.energy.solar_to_ac_in1) == -1 ||
+		    update_cnt(&m_victron_energy_oid, 3, 0, &pos, u.victroninfo.energy.solar_to_ac_in2) == -1 ||
+		    update_cnt(&m_victron_energy_oid, 4, 0, &pos, u.victroninfo.energy.solar_to_ac_out) == -1 ||
+		    update_cnt(&m_victron_energy_oid, 5, 0, &pos, u.victroninfo.energy.solar_to_battery) == -1)
+			return -1;
+
+		/* PV Trackers - column-first order to match mib_build */
+		for (i = 0; i < MAX_NR_PV_TRACKERS; i++) {
+			if (update_int(&m_victron_pv_oid, 1, i + 1, &pos, u.victroninfo.pv[i].enabled) == -1)
+				return -1;
+		}
+		for (i = 0; i < MAX_NR_PV_TRACKERS; i++) {
+			if (update_int(&m_victron_pv_oid, 2, i + 1, &pos, u.victroninfo.pv[i].mpp_mode) == -1)
+				return -1;
+		}
+		for (i = 0; i < MAX_NR_PV_TRACKERS; i++) {
+			if (update_str(&m_victron_pv_oid, 3, i + 1, &pos, u.victroninfo.pv[i].name) == -1)
+				return -1;
+		}
+		for (i = 0; i < MAX_NR_PV_TRACKERS; i++) {
+			if (update_int(&m_victron_pv_oid, 4, i + 1, &pos, u.victroninfo.pv[i].power) == -1)
+				return -1;
+		}
+		for (i = 0; i < MAX_NR_PV_TRACKERS; i++) {
+			if (update_int(&m_victron_pv_oid, 5, i + 1, &pos, u.victroninfo.pv[i].voltage) == -1)
+				return -1;
+		}
+
+		/* System */
+		if (update_int(&m_victron_sys_oid, 1, 0, &pos, u.victroninfo.system.soc) == -1 ||
+		    update_int(&m_victron_sys_oid, 2, 0, &pos, u.victroninfo.system.state) == -1 ||
+		    update_int(&m_victron_sys_oid, 3, 0, &pos, u.victroninfo.system.time_to_go) == -1 ||
+		    update_int(&m_victron_sys_oid, 4, 0, &pos, u.victroninfo.system.yield_power) == -1 ||
+		    update_cnt(&m_victron_sys_oid, 5, 0, &pos, u.victroninfo.system.yield_system) == -1 ||
+		    update_cnt(&m_victron_sys_oid, 6, 0, &pos, u.victroninfo.system.yield_user) == -1)
+			return -1;
 	}
 
 	/*

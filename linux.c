@@ -397,6 +397,223 @@ void get_netinfo(netinfo_t *netinfo)
 	freeifaddrs(ifap);
 }
 
+/* Victron D-Bus service discovery and data retrieval */
+static char g_victron_service[128] = "";
+
+static int victron_discover_service(void)
+{
+	FILE *fp;
+	char line[256];
+
+	if (g_victron_service[0] != '\0')
+		return 0;
+
+	fp = popen("dbus-send --system --print-reply --dest=org.freedesktop.DBus "
+		   "/org/freedesktop/DBus org.freedesktop.DBus.ListNames 2>/dev/null", "r");
+	if (!fp)
+		return -1;
+
+	while (fgets(line, sizeof(line), fp)) {
+		char *start;
+
+		if ((start = strstr(line, "com.victronenergy.multi.")) != NULL) {
+			char *end = strchr(start, '"');
+			if (end) {
+				*end = '\0';
+				strncpy(g_victron_service, start, sizeof(g_victron_service) - 1);
+				g_victron_service[sizeof(g_victron_service) - 1] = '\0';
+				break;
+			}
+		}
+	}
+
+	pclose(fp);
+	return (g_victron_service[0] != '\0') ? 0 : -1;
+}
+
+static int victron_dbus_get_int(const char *path, int scale)
+{
+	FILE *fp;
+	char cmd[512];
+	char line[256];
+	int result = 0;
+
+	if (g_victron_service[0] == '\0')
+		return 0;
+
+	snprintf(cmd, sizeof(cmd),
+		"dbus-send --system --print-reply --dest=%s /%s "
+		"com.victronenergy.BusItem.GetValue 2>/dev/null",
+		g_victron_service, path);
+
+	fp = popen(cmd, "r");
+	if (!fp)
+		return 0;
+
+	while (fgets(line, sizeof(line), fp)) {
+		char *ptr;
+
+		if ((ptr = strstr(line, "int32 ")) != NULL) {
+			result = atoi(ptr + 6) * scale;
+			break;
+		}
+		if ((ptr = strstr(line, "int16 ")) != NULL) {
+			result = atoi(ptr + 6) * scale;
+			break;
+		}
+		if ((ptr = strstr(line, "double ")) != NULL) {
+			result = (int)(atof(ptr + 7) * scale);
+			break;
+		}
+	}
+
+	pclose(fp);
+	return result;
+}
+
+static void victron_dbus_get_str(const char *path, char *buf, size_t buflen)
+{
+	FILE *fp;
+	char cmd[512];
+	char line[256];
+
+	buf[0] = '\0';
+
+	if (g_victron_service[0] == '\0')
+		return;
+
+	snprintf(cmd, sizeof(cmd),
+		"dbus-send --system --print-reply --dest=%s /%s "
+		"com.victronenergy.BusItem.GetValue 2>/dev/null",
+		g_victron_service, path);
+
+	fp = popen(cmd, "r");
+	if (!fp)
+		return;
+
+	while (fgets(line, sizeof(line), fp)) {
+		char *start, *end;
+
+		if ((start = strstr(line, "string \"")) != NULL) {
+			start += 8;
+			end = strchr(start, '"');
+			if (end) {
+				*end = '\0';
+				strncpy(buf, start, buflen - 1);
+				buf[buflen - 1] = '\0';
+			}
+			break;
+		}
+	}
+
+	pclose(fp);
+}
+
+void get_victroninfo(victroninfo_t *info)
+{
+	static victroninfo_t cached_info;
+	static time_t last_update = 0;
+	static int initialized = 0;
+	time_t now;
+	int i;
+
+	now = time(NULL);
+	if (initialized && (now - last_update) < 5) {
+		memcpy(info, &cached_info, sizeof(*info));
+		return;
+	}
+
+	memset(info, 0, sizeof(*info));
+
+	if (victron_discover_service() < 0)
+		return;
+
+	/* AC Input */
+	info->ac_in.active_input = victron_dbus_get_int("Ac/ActiveIn/ActiveInput", 1);
+	info->ac_in.l1_frequency = victron_dbus_get_int("Ac/In/1/L1/F", 100);
+	info->ac_in.l1_current   = victron_dbus_get_int("Ac/In/1/L1/I", 100);
+	info->ac_in.l1_voltage   = victron_dbus_get_int("Ac/In/1/L1/V", 100);
+	info->ac_in.l1_power     = victron_dbus_get_int("Ac/In/1/L1/P", 1);
+
+	/* AC Output */
+	info->ac_out.l1_frequency     = victron_dbus_get_int("Ac/Out/L1/F", 100);
+	info->ac_out.l1_current       = victron_dbus_get_int("Ac/Out/L1/I", 100);
+	info->ac_out.l1_voltage       = victron_dbus_get_int("Ac/Out/L1/V", 100);
+	info->ac_out.l1_power         = victron_dbus_get_int("Ac/Out/L1/P", 1);
+	info->ac_out.l1_nominal_power = victron_dbus_get_int("Ac/Out/L1/NominalInverterPower", 1);
+
+	/* Alarms */
+	info->alarms.energy_meter_missing = victron_dbus_get_int("Alarms/EnergyMeterMissing", 1);
+	info->alarms.grid_lost            = victron_dbus_get_int("Alarms/GridLost", 1);
+	info->alarms.high_temperature     = victron_dbus_get_int("Alarms/HighTemperature", 1);
+	info->alarms.high_voltage         = victron_dbus_get_int("Alarms/HighVoltage", 1);
+	info->alarms.high_voltage_ac_out  = victron_dbus_get_int("Alarms/HighVoltageAcOut", 1);
+	info->alarms.low_soc              = victron_dbus_get_int("Alarms/LowSoc", 1);
+	info->alarms.low_voltage          = victron_dbus_get_int("Alarms/LowVoltage", 1);
+	info->alarms.low_voltage_ac_out   = victron_dbus_get_int("Alarms/LowVoltageAcOut", 1);
+	info->alarms.overload             = victron_dbus_get_int("Alarms/Overload", 1);
+	info->alarms.phase_rotation       = victron_dbus_get_int("Alarms/PhaseRotation", 1);
+	info->alarms.ripple               = victron_dbus_get_int("Alarms/Ripple", 1);
+	info->alarms.short_circuit        = victron_dbus_get_int("Alarms/ShortCircuit", 1);
+
+	/* DC / Battery */
+	info->dc.current        = victron_dbus_get_int("Dc/0/Current", 100);
+	info->dc.power          = victron_dbus_get_int("Dc/0/Power", 1);
+	info->dc.ripple_voltage = victron_dbus_get_int("Dc/0/RippleVoltage", 1000);
+	info->dc.temperature    = victron_dbus_get_int("Dc/0/Temperature", 10);
+	info->dc.voltage        = victron_dbus_get_int("Dc/0/Voltage", 100);
+
+	/* Energy counters */
+	info->energy.out_to_inverter  = victron_dbus_get_int("Energy/OutToInverter", 100);
+	info->energy.solar_to_ac_in1  = victron_dbus_get_int("Energy/SolarToAcIn1", 100);
+	info->energy.solar_to_ac_in2  = victron_dbus_get_int("Energy/SolarToAcIn2", 100);
+	info->energy.solar_to_ac_out  = victron_dbus_get_int("Energy/SolarToAcOut", 100);
+	info->energy.solar_to_battery = victron_dbus_get_int("Energy/SolarToBattery", 100);
+
+	/* PV Trackers */
+	info->pv_count = 0;
+	for (i = 0; i < MAX_NR_PV_TRACKERS; i++) {
+		char path[64];
+		int enabled;
+
+		snprintf(path, sizeof(path), "Pv/%d/Enabled", i);
+		enabled = victron_dbus_get_int(path, 1);
+
+		snprintf(path, sizeof(path), "Pv/%d/V", i);
+		if (enabled == 0 && victron_dbus_get_int(path, 1) == 0 && i > 0)
+			break;
+
+		info->pv[i].enabled = enabled;
+
+		snprintf(path, sizeof(path), "Pv/%d/MppOperationMode", i);
+		info->pv[i].mpp_mode = victron_dbus_get_int(path, 1);
+
+		snprintf(path, sizeof(path), "Pv/%d/Name", i);
+		victron_dbus_get_str(path, info->pv[i].name, sizeof(info->pv[i].name));
+
+		snprintf(path, sizeof(path), "Pv/%d/P", i);
+		info->pv[i].power = victron_dbus_get_int(path, 100);
+
+		snprintf(path, sizeof(path), "Pv/%d/V", i);
+		info->pv[i].voltage = victron_dbus_get_int(path, 100);
+
+		info->pv_count++;
+	}
+
+	/* System */
+	info->system.soc          = victron_dbus_get_int("Soc", 1);
+	info->system.state        = victron_dbus_get_int("State", 1);
+	info->system.time_to_go   = victron_dbus_get_int("TimeToGo", 1);
+	info->system.yield_power  = victron_dbus_get_int("Yield/Power", 100);
+	info->system.yield_system = victron_dbus_get_int("Yield/System", 100);
+	info->system.yield_user   = victron_dbus_get_int("Yield/User", 100);
+
+	/* Cache the result */
+	memcpy(&cached_info, info, sizeof(cached_info));
+	last_update = now;
+	initialized = 1;
+}
+
 #endif /* __linux__ */
 
 /* vim: ts=4 sts=4 sw=4 nowrap
