@@ -43,6 +43,7 @@
 #define MAX_NR_VALUES                                   2048
 #define MAX_NR_TEMPSENSORS								16
 #define MAX_NR_CPUS										4
+#define MAX_NR_PV_TRACKERS								4
 
 #define MAX_PACKET_SIZE                                 2048
 #define MAX_STRING_SIZE                                 256
@@ -262,6 +263,82 @@ typedef struct cerboinfo_s {
 	char relay2[3];
 } cerboinfo_t;
 
+/* Victron Multi/Inverter data structures */
+typedef struct victron_ac_in_s {
+	int active_input;
+	int l1_frequency;
+	int l1_current;
+	int l1_voltage;
+	int l1_power;
+} victron_ac_in_t;
+
+typedef struct victron_ac_out_s {
+	int l1_frequency;
+	int l1_current;
+	int l1_voltage;
+	int l1_power;
+	int l1_nominal_power;
+} victron_ac_out_t;
+
+typedef struct victron_alarms_s {
+	int energy_meter_missing;
+	int grid_lost;
+	int high_temperature;
+	int high_voltage;
+	int high_voltage_ac_out;
+	int low_soc;
+	int low_voltage;
+	int low_voltage_ac_out;
+	int overload;
+	int phase_rotation;
+	int ripple;
+	int short_circuit;
+} victron_alarms_t;
+
+typedef struct victron_dc_s {
+	int current;
+	int power;
+	int ripple_voltage;
+	int temperature;
+	int voltage;
+} victron_dc_t;
+
+typedef struct victron_energy_s {
+	unsigned int out_to_inverter;
+	unsigned int solar_to_ac_in1;
+	unsigned int solar_to_ac_in2;
+	unsigned int solar_to_ac_out;
+	unsigned int solar_to_battery;
+} victron_energy_t;
+
+typedef struct victron_pv_s {
+	int enabled;
+	int mpp_mode;
+	char name[MAX_STRING_SIZE];
+	int power;
+	int voltage;
+} victron_pv_t;
+
+typedef struct victron_system_s {
+	int soc;
+	int state;
+	int time_to_go;
+	int yield_power;
+	unsigned int yield_system;
+	unsigned int yield_user;
+} victron_system_t;
+
+typedef struct victroninfo_s {
+	victron_ac_in_t   ac_in;
+	victron_ac_out_t  ac_out;
+	victron_alarms_t  alarms;
+	victron_dc_t      dc;
+	victron_energy_t  energy;
+	victron_pv_t      pv[MAX_NR_PV_TRACKERS];
+	int               pv_count;
+	victron_system_t  system;
+} victroninfo_t;
+
 /* relays on CerboGX:
  * gpio35 = relay0
  * gpio36 = relay1
@@ -395,6 +472,7 @@ void         get_diskinfo       (diskinfo_t *diskinfo);
 void         get_netinfo        (netinfo_t *netinfo);
 void		 get_tempsensorinfo (tempsensorinfo_t *tempsensorinfo);
 void		 get_cerboinfo		(cerboinfo_t *cerboinfo);
+void		 get_victroninfo	(victroninfo_t *victroninfo);
 int          logit              (int priority, int syserr, const char *fmt, ...);
 
 int snmp_packet_complete   (const client_t *client);
